@@ -1,14 +1,19 @@
 use crate::{GlobalContext};
 
-/// An optimization pass that merges basic blocks with the same WatchCondition.
+/// An optimization pass that merges processes that are watching the same registers.
 ///
-/// The optimization pass merges basic blocks based on the intersections of the
-/// watch conditions. We visit each combination of basic blocks with a watch terminator.
-/// If one set of conditions contains or is equal the other we merge these.
-/// The intersecting conditions can now be removed from the basic block with the most conditions.
-/// With these rules we only remove a block, reduce the amount of conditions or keep them the same
-/// (it should always terminate, and should never explode).
-/// We can duplicate instructions (TODO, does this bite us?)
+/// The optimization pass merges VIR basic blocks based on the intersections of the
+/// registers watched (watch conditions).
+/// We visit each combination of basic blocks with a watch terminator.
+/// If one set of conditions contains or is equal the other we merge the basic blocks.
+/// Merging is done by adding the less constrained conditions to the more constrained.
+/// The intersecting conditions can now be removed from the less constrained basic block.
+/// The potential effects of these rules are:
+///  - remove a block when conditions are equal (reducing)
+///  - reduce the amount of conditions watched (reducing)
+///  - possibly duplicating the amount of instructions per basic block (increasing)
+/// This means that we may explode in our instructions and thus our binary size.
+///
 /// TODO: reason about if we always get the optimal solution (Church-Rosser)
 ///
 /// The pass does this in the following way:
@@ -23,39 +28,57 @@ use crate::{GlobalContext};
 /// pick next x
 ///
 /// merge a into b:
-/// combine the instructions (TODO ssa?)
-/// combine temporal region (TODO references to both TR)
+/// combine the instructions (TODO ssa? order?)
+/// combine temporal regions (TODO implications of time?)
 /// leave terminator of b
 ///
 /// prune a with b:
 /// remove all conditions of b from a
 ///
 /// remove y:
-/// remove the basic block from the search space
+/// remove the basic block from the ir
+///
+/// --- BASIC EXAMPLE ---
+/// BEFORE.vir
+/// proc always {
+/// *TR0:
+///   %t0 = prb $x/0
+///   %t1 = drv $r/1, %t0
+///   watch [$x/0], <TR0>
+/// }
+/// proc always {
+/// *TR0:
+///   %t0 = prb $x/0
+///   %t1 = drv $r/1, %t0
+///   watch [$x/0], <TR0>
+/// }
+///
+/// AFTER.vir
+/// proc always {
+/// *TR0:
+///   %t0 = prb $x/0
+///   %t1 = drv $r/1, %t0
+///   %t2 = prb $x/0
+///   %t3 = drv $r/1, %t2
+///   watch [$x/0], <TR0>
+/// }
+///
+/// AFTER.vir after common subexpr elim
+/// proc always {
+/// *TR0:
+///   %t0 = prb $x/0
+///   %t1 = drv $r/1, %t0
+///   %t2 = drv $r/1, %t0
+///   watch [$x/0], <TR0>
+/// }
+///
+/// MORE EXAMPLES IN tests/optimize/merge_watch_conditions/
 
-
-// pub struct BasicBlock {
-//     pub instrs: Vec<Instruction>,
-//     pub region: TemporalRegionKey,
-//     pub terminator: BasicBlockTerminator,
-// }
-
-// "watch"
-//   BasicBlockTerminator::Watch(
-//    TemporalRegionKey := tr.entry() -> bb | Self::from_entry(bb) -> tr
-//    Vec<WatchCondition> :=
-//   )
-
-// pub struct WatchCondition {
-//     pub signal: SignalKey,
-//     pub edge: WatchEdge,
-//     pub offset: u32,
-// }
-
-// SlotMap: https://docs.rs/slotmap/latest/slotmap/#macros
-// TemporalRegionKey -> tr.from_entry()
 pub fn merge_watch_conditions(
     gl: &mut GlobalContext,
 ) {
     todo!("")
 }
+
+
+
